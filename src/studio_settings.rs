@@ -1569,7 +1569,7 @@ impl Dialog {
                 (OptKind::Choice(items), Shown::Choice(_)) if o.key == "fps" => {
                     let ei = DEFS.len() + i;
                     let fmt = |f: f32| if f.fract() == 0.0 { format!("{}", f as u32) } else { format!("{f}") };
-                    let current = rs::fps_limit();
+                    let current = rs::user_fps_limit();
                     let arrow = Rect::from_min_max(Pos2::new(top.max.x - 20.0, top.min.y + 1.0), Pos2::new(top.max.x - 2.0, top.max.y - 2.0));
                     let id = egui::Id::new(("rustudio_option_choice", i));
                     let editing = self.editing.as_ref().is_some_and(|(e, _)| *e == ei);

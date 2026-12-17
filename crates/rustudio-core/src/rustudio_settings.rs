@@ -319,6 +319,7 @@ pub const OPTS: &[Opt] = &[
     Opt { key: "grass", cat: "Performance", label: "Grass detail", desc: "Reduced grows fewer blades over a shorter distance.", env: "RUSTUDIO_PERF_GRASS", kind: OptKind::Choice(&[("full", "Full"), ("reduced", "Reduced"), ("off", "Off")]) },
     Opt { key: "bloom", cat: "Performance", label: "Glow effects", desc: "Controls the bloom glow around bright surfaces.", env: "RUSTUDIO_PERF_BLOOM", kind: OptKind::Choice(&[("on", "On"), ("off", "Off")]) },
     Opt { key: "fps", cat: "Performance", label: "Editor frame limit", desc: "Limits scheduled editor and playtest redraws. Input and window changes can redraw immediately.", env: "RUSTUDIO_PERF_FPS", kind: OptKind::Choice(FPS_PRESETS) },
+    Opt { key: "power_saver", cat: "Performance", label: "Power saver", desc: "Caps redraws at 30 FPS and draws the 3D scene at no more than 50% resolution. Automatic turns it on while the phone's Battery Saver is on or the phone is getting hot (Android); elsewhere Automatic stays off.", env: "RUSTUDIO_PERF_POWER_SAVER", kind: OptKind::Choice(&[("auto", "Automatic"), ("on", "Always"), ("off", "Off")]) },
     Opt { key: "present", cat: "Performance", label: "Presentation", desc: "Low latency shows each finished frame at the next screen refresh without waiting for one, like Studio, and paces redraws to the frame limit (the screen's refresh rate when Unlimited). Wait for vsync blocks each frame on the refresh. Applies after a restart.", env: "RUSTUDIO_PERF_PRESENT", kind: OptKind::Choice(&[("mailbox", "Low latency"), ("fifo", "Wait for vsync")]) },
     Opt { key: "idle", cat: "Performance", label: "Idle grass animation", desc: "Pauses grass animation redraws while the editor is idle.", env: "RUSTUDIO_PERF_IDLE", kind: OptKind::Choice(&[("animate", "Animate"), ("pause", "Pause when idle")]) },
     Opt { key: "background", cat: "Performance", label: "Hidden window", desc: "Keeps a running playtest and Team Create going while the window is on another workspace or minimized, without drawing (as Studio does behind other windows). Pause freezes them until the window shows again.", env: "RUSTUDIO_PERF_BACKGROUND", kind: OptKind::Choice(&[("run", "Keep running"), ("pause", "Pause")]) },
@@ -1803,9 +1804,74 @@ pub const FPS_PRESETS: &[(&str, &str)] = &[
 
 /// The Editor frame limit in frames per second (None: Unlimited). A preset
 /// or a typed number, from RUSTUDIO_PERF_FPS or the saved setting.
+/// With Power saver active this is capped (`capped_fps`); the settings UI
+/// shows `user_fps_limit`, the person's own choice.
 pub fn fps_limit() -> Option<f32> {
+    capped_fps(user_fps_limit(), power_saver_active())
+}
+
+/// The Editor frame limit as the person set it, before Power saver's cap.
+pub fn user_fps_limit() -> Option<f32> {
     let v = env("RUSTUDIO_PERF_FPS").or_else(|| saved("fps")?.as_str().map(str::to_owned))?;
     parse_fps(&v)
+}
+
+/// The frame limit with Power saver's cap applied (never raises a lower limit).
+pub fn capped_fps(user: Option<f32>, power_saver: bool) -> Option<f32> {
+    if !power_saver {
+        return user;
+    }
+    let cap = crate::mech::POWER_SAVER_FPS;
+    Some(user.map_or(cap, |f| f.min(cap)))
+}
+
+/// The 3D resolution scale (0.25..=1.0) the viewport draws at: the
+/// Performance "3D resolution" choice, capped while Power saver is active.
+pub fn resolution_scale() -> f32 {
+    let user = performance_value("resolution").parse::<f32>().unwrap_or(100.0) / 100.0;
+    capped_resolution(user, power_saver_active())
+}
+
+/// The resolution scale with Power saver's cap applied (never raises it).
+pub fn capped_resolution(user: f32, power_saver: bool) -> f32 {
+    if power_saver {
+        user.min(crate::mech::POWER_SAVER_RESOLUTION)
+    } else {
+        user
+    }
+}
+
+/// Whether Power saver is cutting work right now: Always, or Automatic while
+/// the device asks apps to save power (Android Battery Saver, or a thermal
+/// status of Moderate or worse).
+pub fn power_saver_active() -> bool {
+    match performance_value("power_saver") {
+        "on" => true,
+        "off" => false,
+        _ => device_wants_power_saving(),
+    }
+}
+
+/// Android's power state as `RustudioActivity.getPowerState` packs it (bit 0
+/// Battery Saver, bits 8..16 the PowerManager thermal status) → whether to
+/// save power.
+pub fn power_pressure_from_state(state: i32) -> bool {
+    let battery_saver = state & 1 != 0;
+    let thermal = (state >> 8) & 0xff;
+    battery_saver || thermal >= crate::mech::POWER_SAVER_THERMAL_STATUS
+}
+
+/// Whether the device itself is asking apps to save power. Only Android
+/// reports it; other platforms answer false.
+pub fn device_wants_power_saving() -> bool {
+    #[cfg(target_os = "android")]
+    {
+        crate::android_ffi::power_pressure()
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        false
+    }
 }
 
 /// "144", "144 FPS", "97.5" → frames per second; "unlimited", 0 or junk → None.
@@ -2399,6 +2465,36 @@ mod tests {
         assert_eq!(parse_fps("-5"), None);
         assert_eq!(parse_fps("5000"), Some(1000.0));
         assert_eq!(parse_fps("abc"), None);
+    }
+
+    #[test]
+    fn power_saver_only_lowers_frame_limit_and_resolution() {
+        // Off: the person's choice stands.
+        assert_eq!(capped_fps(None, false), None);
+        assert_eq!(capped_fps(Some(120.0), false), Some(120.0));
+        assert_eq!(capped_resolution(1.0, false), 1.0);
+        // On: Unlimited and higher limits drop to the cap, lower ones stay.
+        assert_eq!(capped_fps(None, true), Some(crate::mech::POWER_SAVER_FPS));
+        assert_eq!(capped_fps(Some(120.0), true), Some(crate::mech::POWER_SAVER_FPS));
+        assert_eq!(capped_fps(Some(24.0), true), Some(24.0));
+        assert_eq!(capped_resolution(1.0, true), crate::mech::POWER_SAVER_RESOLUTION);
+        assert_eq!(capped_resolution(0.33, true), 0.33);
+    }
+
+    #[test]
+    fn power_saver_automatic_is_off_without_a_device_signal() {
+        // Desktop and test runs have no Battery Saver to follow.
+        assert_eq!(performance_value("power_saver"), "auto");
+        assert!(!device_wants_power_saving());
+    }
+
+    #[test]
+    fn battery_saver_or_moderate_heat_asks_for_power_saving() {
+        assert!(!power_pressure_from_state(0));
+        assert!(power_pressure_from_state(1));
+        assert!(!power_pressure_from_state(1 << 8)); // THERMAL_STATUS_LIGHT
+        assert!(power_pressure_from_state(2 << 8)); // THERMAL_STATUS_MODERATE
+        assert!(power_pressure_from_state(6 << 8)); // THERMAL_STATUS_SHUTDOWN
     }
 
     #[test]

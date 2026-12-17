@@ -1655,3 +1655,17 @@ pub const UI_BLUR_AREA: f32 = 1.5;
 pub const UI_BLUR_SIGMA: [f32; 3] = [5., 10., 20.];
 pub const UI_BLUR_DOWN: f32 = 0.25;
 pub const UI_BLUR_UP: [[f32; 3]; 2] = [[0.15, 0.10, 0.10], [0.20; 3]];
+
+// Power saver (Studio Pocket): while the phone's Battery Saver is on, the
+// phone reports it is heating up, or the person turns it on, the editor caps
+// redraws and draws the 3D scene with fewer pixels. Estimates: 30 FPS is
+// Android Battery Saver's own refresh cap on most phones, and 50% resolution
+// draws a quarter of the pixels.
+pub const POWER_SAVER_FPS: f32 = 30.0;
+pub const POWER_SAVER_RESOLUTION: f32 = 0.5;
+// Android PowerManager.THERMAL_STATUS_MODERATE: the first level at which the
+// platform asks apps to cut work.
+pub const POWER_SAVER_THERMAL_STATUS: i32 = 2;
+// How often the phone's Battery Saver and thermal state are read (a Binder
+// call each time), in seconds.
+pub const POWER_SAVER_POLL_S: f64 = 5.0;
