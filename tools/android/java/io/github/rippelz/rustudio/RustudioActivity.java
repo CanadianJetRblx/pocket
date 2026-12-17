@@ -25,6 +25,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.DocumentsContract;
@@ -1908,6 +1909,28 @@ public class RustudioActivity extends NativeActivity {
             return mi.lowMemory;
         }
         return false;
+    }
+
+    /**
+     * Power state for the editor's Power saver (android_ffi::power_pressure):
+     * bit 0 is Battery Saver, bits 8..16 the thermal status (API 29+).
+     */
+    public int getPowerState() {
+        int state = 0;
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm != null) {
+                if (pm.isPowerSaveMode()) {
+                    state |= 1;
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    state |= (pm.getCurrentThermalStatus() & 0xff) << 8;
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "getPowerState failed", t);
+        }
+        return state;
     }
 
     public int getAvailableMemoryMb() {

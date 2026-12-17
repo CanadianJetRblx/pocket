@@ -585,6 +585,27 @@ pub fn low_memory() -> bool {
     call_bool("isLowMemory")
 }
 
+/// Whether Android asks apps to save power: Battery Saver is on, or the
+/// thermal status is Moderate or worse (API 29+). `RustudioActivity.getPowerState`
+/// packs Battery Saver in bit 0 and the thermal status in bits 8..16. Read at
+/// most every `mech::POWER_SAVER_POLL_S`, since each read is a Binder call.
+pub fn power_pressure() -> bool {
+    static LAST_CHECK: std::sync::Mutex<Option<(crate::time::Instant, bool)>> =
+        std::sync::Mutex::new(None);
+    let poll = std::time::Duration::from_secs_f64(crate::mech::POWER_SAVER_POLL_S);
+    let Ok(mut guard) = LAST_CHECK.lock() else {
+        return false;
+    };
+    if let Some((at, cached)) = *guard {
+        if at.elapsed() < poll {
+            return cached;
+        }
+    }
+    let val = crate::rustudio_settings::power_pressure_from_state(call_int("getPowerState"));
+    *guard = Some((crate::time::Instant::now(), val));
+    val
+}
+
 pub fn memory_stats_mb() -> Option<(u64, u64)> {
     let used = crate::platform::resident_bytes()? / (1024 * 1024);
     let avail_mb = call_int("getAvailableMemoryMb").max(0) as u64;
@@ -861,3 +882,4 @@ pub fn save_screenshot_to_gallery(path: &std::path::Path) -> Option<String> {
     let path_str = path.to_str()?;
     call_string_with_string("saveScreenshotToGallery", path_str)
 }
+

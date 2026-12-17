@@ -17,6 +17,8 @@ and GUIs, without Wine.
 
 > **Official repository:** [github.com/rustudio-org/rustudio](https://github.com/rustudio-org/rustudio) is the only official source and release page for rustudio. Official mobile builds (Android & iOS) are also linked from [web.rustudio.org/mobile](https://web.rustudio.org/mobile), and the browser build runs at [web.rustudio.org](https://web.rustudio.org). Forks and redistributed builds must comply with the [GPL-3.0 license](LICENSE), preserve copyright attribution, and state any modifications.
 
+> **This is Studio Pocket**, a modified fork of rustudio tuned for Android phones. See [STUDIO-POCKET.md](STUDIO-POCKET.md) for what it changes.
+
 ![Editing a place in rustudio](docs/images/editor.png)
 
 ![Playing a test place in rustudio](docs/images/play-mode.png)

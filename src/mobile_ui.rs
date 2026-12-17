@@ -13164,6 +13164,67 @@ impl Editor {
                                         });
 
                                         ui.add_space(4.0);
+                                        // Power saver: caps redraws and 3D resolution while the phone's
+                                        // Battery Saver is on or it is getting hot (rustudio_settings::power_saver_active).
+                                        let saver_on = rustudio_core::rustudio_settings::power_saver_active();
+                                        section_hdr(ui, if saver_on { "POWER SAVER · ACTIVE" } else { "POWER SAVER" });
+                                        let cur_saver = rustudio_core::rustudio_settings::performance_value("power_saver");
+                                        let saver_opts = [("auto", "Auto"), ("on", "Always"), ("off", "Off")];
+                                        let saver_w = ((inner_w - 4.0 * 2.0) / 3.0).floor().max(64.0);
+                                        ui.horizontal(|ui| {
+                                            ui.spacing_mut().item_spacing.x = 4.0;
+                                            for (id, lbl) in saver_opts {
+                                                let active = cur_saver == id;
+                                                let btn = egui::Button::new(
+                                                    RichText::new(lbl)
+                                                        .size(12.0)
+                                                        .strong()
+                                                        .color(if active { theme::text_on(theme::accent()) } else { theme::text() }),
+                                                )
+                                                .fill(if active {
+                                                    theme::accent()
+                                                } else {
+                                                    glass_ink(11)
+                                                })
+                                                .corner_radius(CornerRadius::same(8));
+                                                if ui.add_sized([saver_w, 30.0], btn).clicked() {
+                                                    android_bridge::haptic(HapticKind::Tick);
+                                                    rustudio_core::rustudio_settings::set_choice("power_saver", id, "auto");
+                                                    rustudio_core::rustudio_settings::flush();
+                                                }
+                                            }
+                                        });
+
+                                        ui.add_space(4.0);
+                                        section_hdr(ui, "FRAME LIMIT");
+                                        let cur_fps = rustudio_core::rustudio_settings::performance_value("fps");
+                                        let fps_opts = [("30", "30"), ("60", "60"), ("90", "90"), ("unlimited", "Max")];
+                                        let fps_w = ((inner_w - 4.0 * 3.0) / 4.0).floor().max(52.0);
+                                        ui.horizontal(|ui| {
+                                            ui.spacing_mut().item_spacing.x = 4.0;
+                                            for (id, lbl) in fps_opts {
+                                                let active = cur_fps == id;
+                                                let btn = egui::Button::new(
+                                                    RichText::new(lbl)
+                                                        .size(12.0)
+                                                        .strong()
+                                                        .color(if active { theme::text_on(theme::accent()) } else { theme::text() }),
+                                                )
+                                                .fill(if active {
+                                                    theme::accent()
+                                                } else {
+                                                    glass_ink(11)
+                                                })
+                                                .corner_radius(CornerRadius::same(8));
+                                                if ui.add_sized([fps_w, 30.0], btn).clicked() {
+                                                    android_bridge::haptic(HapticKind::Tick);
+                                                    rustudio_core::rustudio_settings::set_choice("fps", id, "unlimited");
+                                                    rustudio_core::rustudio_settings::flush();
+                                                }
+                                            }
+                                        });
+
+                                        ui.add_space(4.0);
                                         section_hdr(ui, "UI SCALE");
                                         ui.horizontal(|ui| {
                                             ui.spacing_mut().item_spacing.x = 6.0;

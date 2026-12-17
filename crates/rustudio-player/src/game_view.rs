@@ -3373,10 +3373,7 @@ impl Game {
             }
             None => rect,
         };
-        let scale = rustudio_core::rustudio_settings::performance_value("resolution")
-            .parse::<f32>()
-            .unwrap_or(100.0)
-            / 100.0;
+        let scale = rustudio_core::rustudio_settings::resolution_scale();
         let res_scale = if bg_server { (scale * 0.75).clamp(0.5, 0.75) } else { scale };
         size = size.map(|n| (n as f32 * res_scale).round().max(1.0) as u32);
         let (globals, postfx, lights, shadows, sun_cascades) = {
@@ -6317,10 +6314,7 @@ impl Game {
                 ctx.native_pixels_per_point().unwrap_or_else(|| ctx.pixels_per_point()),
                 mobile_render_dpr_cap(),
             );
-            let scale = rustudio_core::rustudio_settings::performance_value("resolution")
-                .parse::<f32>()
-                .unwrap_or(100.0)
-                / 100.0;
+            let scale = rustudio_core::rustudio_settings::resolution_scale();
             let res_scale = if hi_q { scale } else { (scale * 0.75).clamp(0.5, 0.75) };
             let size = [
                 (rect.width() * ppp * res_scale).round().max(1.0) as u32,
